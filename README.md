@@ -38,8 +38,8 @@ uv pip install -e ".[dev]"
 # Set your fal.ai API key
 export FAL_KEY=your-api-key-here
 
-# Verify installation
-vlop --help
+# Verify installation (use uv run to execute in the project environment)
+uv run vlop --help
 ```
 
 ### Environment Variables
@@ -58,22 +58,28 @@ COST_ALERT_THRESHOLD=10.0       # Alert when spending exceeds (USD)
 
 ## Quick Start
 
+All commands should be run from the project directory with `uv run`:
+
+```bash
+cd /Users/qt/Documents/me/vlop
+```
+
 ### Generate an Image
 
 ```bash
-vlop image "a cyberpunk cat in neon city, digital art"
+uv run vlop image "a cyberpunk cat in neon city, digital art"
 ```
 
 ### Animate an Image
 
 ```bash
-vlop video "the cat walks toward the camera" outputs/flux-dev_*.png
+uv run vlop video "the cat walks toward the camera" outputs/flux-dev_*.png
 ```
 
 ### Full Pipeline (Text → Image → Video)
 
 ```bash
-vlop pipeline "a samurai drawing a sword, cherry blossoms falling, cinematic"
+uv run vlop pipeline "a samurai drawing a sword, cherry blossoms falling, cinematic"
 ```
 
 ### Keyframe Animation
@@ -81,7 +87,7 @@ vlop pipeline "a samurai drawing a sword, cherry blossoms falling, cinematic"
 Generate two keyframes and animate between them:
 
 ```bash
-vlop keyframe "a closed flower bud" "a fully bloomed rose" --video-model kling-o1
+uv run vlop keyframe "a closed flower bud" "a fully bloomed rose" --video-model kling-o1
 ```
 
 ## CLI Reference
