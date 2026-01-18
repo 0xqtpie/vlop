@@ -1,0 +1,177 @@
+# vlop Model Registry
+# Add new models by following the pattern below
+
+models:
+  # === IMAGE MODELS ===
+
+  flux-dev:
+    endpoint: "fal-ai/flux/dev"
+    capabilities:
+      - text_to_image
+    cost_per_unit: 0.025
+    cost_unit: megapixel
+    default_params:
+      image_size: "landscape_16_9"
+      num_inference_steps: 28
+      guidance_scale: 3.5
+      output_format: "png"
+    supported_resolutions:
+      - square_hd
+      - square
+      - portrait_4_3
+      - portrait_16_9
+      - landscape_4_3
+      - landscape_16_9
+
+  flux-pro:
+    endpoint: "fal-ai/flux-2-pro"
+    capabilities:
+      - text_to_image
+    cost_per_unit: 0.05
+    cost_unit: megapixel
+    default_params:
+      image_size: "landscape_16_9"
+      output_format: "png"
+    supported_resolutions:
+      - square_hd
+      - square
+      - portrait_4_3
+      - portrait_16_9
+      - landscape_4_3
+      - landscape_16_9
+
+  nano-banana-pro:
+    endpoint: "fal-ai/nano-banana-pro"
+    capabilities:
+      - text_to_image
+    cost_per_unit: 0.15
+    cost_unit: megapixel
+    default_params:
+      output_format: "png"
+    supported_resolutions:
+      - "1024x1024"
+      - "2048x2048"
+      - "4096x4096"
+
+  # === VIDEO MODELS (Image-to-Video) ===
+
+  kling-o1:
+    endpoint: "fal-ai/kling-video/o1/image-to-video"
+    capabilities:
+      - image_to_video
+      - first_last_frame
+    cost_per_unit: 0.112
+    cost_unit: second
+    max_duration: 10
+    default_params:
+      duration: "5"
+    supported_resolutions:
+      - "1280x720"
+      - "720x1280"
+
+  veo31-i2v:
+    endpoint: "fal-ai/veo3.1/image-to-video"
+    capabilities:
+      - image_to_video
+    cost_per_unit: 0.20
+    cost_unit: second
+    max_duration: 8
+    supports_audio: true
+    default_params:
+      duration: "8s"
+      resolution: "720p"
+      generate_audio: false
+    supported_resolutions:
+      - "720p"
+      - "1080p"
+
+  veo31-first-last:
+    endpoint: "fal-ai/veo3.1/first-last-frame-to-video"
+    capabilities:
+      - first_last_frame
+    cost_per_unit: 0.20
+    cost_unit: second
+    max_duration: 8
+    supports_audio: true
+    default_params:
+      duration: "8s"
+      resolution: "720p"
+
+  veo31-extend:
+    endpoint: "fal-ai/veo3.1/extend-video"
+    capabilities:
+      - video_extend
+    cost_per_unit: 0.20
+    cost_unit: second
+    default_params:
+      duration: "4s"
+
+  kling-26-pro:
+    endpoint: "fal-ai/kling-video/v2.6/pro/image-to-video"
+    capabilities:
+      - image_to_video
+    cost_per_unit: 0.10
+    cost_unit: second
+    max_duration: 10
+    supports_audio: true
+    default_params:
+      duration: 5
+
+  hailuo-02-pro:
+    endpoint: "fal-ai/minimax/hailuo-02/pro/image-to-video"
+    capabilities:
+      - image_to_video
+    cost_per_unit: 0.15
+    cost_unit: second
+    max_duration: 6
+    default_params:
+      duration: 6
+
+  wan-26:
+    endpoint: "fal-ai/wan/v2.2-a14b/image-to-video"
+    capabilities:
+      - image_to_video
+    cost_per_unit: 0.08
+    cost_unit: second
+    max_duration: 5
+    default_params:
+      num_frames: 81
+
+  ltx2:
+    endpoint: "fal-ai/ltx-2/image-to-video"
+    capabilities:
+      - image_to_video
+    cost_per_unit: 0.05
+    cost_unit: second
+    max_duration: 5
+    default_params:
+      num_frames: 121
+      fps: 24
+
+# Pipeline templates (loaded separately)
+pipelines:
+  text-to-video-basic:
+    description: "Text -> Image (FLUX) -> Video (Kling)"
+    steps:
+      - name: generate_image
+        model: flux-dev
+      - name: generate_video
+        model: kling-26-pro
+
+  text-to-video-premium:
+    description: "Text -> Image (FLUX Pro) -> Video (Veo 3.1)"
+    steps:
+      - name: generate_image
+        model: flux-pro
+      - name: generate_video
+        model: veo31-i2v
+
+  keyframe-animation:
+    description: "Two images -> Video with first+last frame"
+    steps:
+      - name: generate_first_frame
+        model: flux-dev
+      - name: generate_last_frame
+        model: flux-dev
+      - name: animate
+        model: kling-o1

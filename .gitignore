@@ -1,0 +1,33 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Environment
+.env
+
+# Outputs
+outputs/
+*.mp4
+*.png
+
+# Cost tracking
+.cost_history.json
+
+# IDE
+.idea/
+.vscode/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Thoughts/plans (optional - remove if you want to track)
+thoughts/
