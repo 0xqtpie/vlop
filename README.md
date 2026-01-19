@@ -1,6 +1,6 @@
-# vlop
+# vlop - Video slop automation toolkit
 
-**Video automation toolkit using fal.ai** — Generate AI videos with text-to-image-to-video pipelines, batch processing, and ffmpeg integration.
+**Video slop automation toolkit using fal.ai** — Generate AI videos with text-to-image-to-video pipelines, batch processing, and ffmpeg integration. Use it with Claude Code (as a skill) for a seamless experience.
 
 ```
 vlop pipeline "a robot dancing in the rain, cinematic lighting"
@@ -8,9 +8,13 @@ vlop pipeline "a robot dancing in the rain, cinematic lighting"
 
 ## Features
 
-- **Multi-Model Support** — 11 models including Kling, Veo 3.1, FLUX, Hailuo, and more
+- **Multi-Model Support** — 13 models including Kling, Veo 3.1, FLUX, Hailuo, and more (any fal.ai model is supported)
+- **Prompt Enhancement** — LLM-powered prompt optimization via OpenRouter (`--enhance` flag)
 - **Text → Image → Video Pipelines** — Chain generation steps automatically
+- **Image Editing** — Edit existing images while maintaining character continuity
 - **First + Last Frame Animation** — Control exactly where your video starts and ends
+- **Reference-to-Video** — Generate videos from 1-3 reference images for style consistency
+- **Native Audio Generation** — Generate videos with AI audio (`--audio` flag)
 - **Batch Processing** — Generate hundreds of videos with concurrency control
 - **FFmpeg Integration** — Concatenate, trim, add audio, convert formats
 - **Cost Tracking** — Monitor spending with alerts
@@ -25,6 +29,8 @@ vlop pipeline "a robot dancing in the rain, cinematic lighting"
 - [uv](https://docs.astral.sh/uv/) package manager
 - [ffmpeg](https://ffmpeg.org/) (for video operations)
 - [fal.ai](https://fal.ai/) API key
+- [Claude Code](https://claude.com/code) (for a seamless experience)
+- [OpenRouter API key](https://openrouter.ai/) (for prompt enhancement)
 
 ### Install
 
@@ -50,10 +56,14 @@ Create a `.env` file (or export directly):
 # Required
 FAL_KEY=your-fal-ai-key
 
+# Required for prompt enhancement (--enhance flag)
+OPENROUTER_API_KEY=your-openrouter-key
+
 # Optional
-OUTPUT_DIR=outputs              # Default output directory
-DEFAULT_CONCURRENCY=3           # Parallel jobs for batch processing
-COST_ALERT_THRESHOLD=10.0       # Alert when spending exceeds (USD)
+ENHANCE_MODEL=anthropic/claude-sonnet-4.5  # Model for prompt enhancement
+OUTPUT_DIR=outputs                          # Default output directory
+DEFAULT_CONCURRENCY=3                       # Parallel jobs for batch processing
+COST_ALERT_THRESHOLD=10.0                   # Alert when spending exceeds (USD)
 ```
 
 ## Quick Start
@@ -100,14 +110,39 @@ Generate an image from text.
 vlop image "prompt" [OPTIONS]
 
 Options:
-  -m, --model TEXT     Model to use (default: flux-dev)
-  -o, --output PATH    Output directory
-  -s, --seed INT       Random seed for reproducibility
+  -m, --model TEXT        Model to use (default: flux-dev)
+  -o, --output PATH       Output directory
+  -s, --seed INT          Random seed for reproducibility
+  -e, --enhance           Enhance prompt via LLM (recommended)
+  -ar, --aspect-ratio     Aspect ratio (for nano-banana: 16:9, 1:1, 9:16, etc.)
+  -r, --resolution        Resolution (for nano-banana: 1K, 2K, 4K)
+  -is, --image-size       Size preset (for flux: landscape_16_9, square_hd, etc.)
 ```
 
 **Example:**
 ```bash
-vlop image "astronaut riding a horse on mars" --model flux-pro --seed 42
+vlop image "astronaut riding a horse on mars" --model flux-pro --enhance --seed 42
+```
+
+### `vlop edit-image`
+
+Edit an existing image with a text prompt. Useful for maintaining character continuity across keyframes.
+
+```bash
+vlop edit-image "edit instructions" IMAGE_PATH [OPTIONS]
+
+Options:
+  -m, --model TEXT        Model to use (default: nano-banana-pro-edit)
+  -o, --output PATH       Output directory
+  -s, --seed INT          Random seed for reproducibility
+  -e, --enhance           Enhance prompt via LLM (recommended)
+  -ar, --aspect-ratio     Aspect ratio (auto, 16:9, 1:1, etc.)
+  -r, --resolution        Resolution (1K, 2K, 4K)
+```
+
+**Example:**
+```bash
+vlop edit-image "change hair color to blue, add sunglasses" character.png --enhance
 ```
 
 ### `vlop video`
@@ -121,11 +156,53 @@ Options:
   -m, --model TEXT      Model to use (default: kling-26-pro)
   -d, --duration INT    Duration in seconds (default: 5)
   -o, --output PATH     Output directory
+  -e, --enhance         Enhance prompt via LLM (recommended)
+  -a, --audio           Generate native audio (for supported models)
 ```
 
 **Example:**
 ```bash
-vlop video "the astronaut waves at the camera" image.png --model veo31-i2v --duration 8
+vlop video "the astronaut waves at the camera" image.png --model veo31-i2v --duration 8 --enhance --audio
+```
+
+### `vlop ref-video`
+
+Generate a video from 1-3 reference images for character/style consistency.
+
+```bash
+vlop ref-video "prompt" REF1 [REF2] [REF3] [OPTIONS]
+
+Options:
+  -m, --model TEXT      Model to use (default: veo31-ref-to-video)
+  -d, --duration INT    Duration in seconds (default: 8, max: 8)
+  -o, --output PATH     Output directory
+  -e, --enhance         Enhance prompt via LLM (recommended)
+  -a, --audio           Generate native audio
+```
+
+**Example:**
+```bash
+vlop ref-video "character walks through a forest" char_front.png char_side.png --enhance --audio
+```
+
+### `vlop animate`
+
+Animate between two existing images (first + last frame). Use this when you've already generated or edited your keyframe images.
+
+```bash
+vlop animate FIRST_IMAGE LAST_IMAGE "motion prompt" [OPTIONS]
+
+Options:
+  -m, --model TEXT      Model to use (default: kling-26-pro)
+  -d, --duration INT    Duration in seconds (default: 5)
+  -o, --output PATH     Output directory
+  -e, --enhance         Enhance prompt via LLM (recommended)
+  -a, --audio           Generate native audio (for supported models)
+```
+
+**Example:**
+```bash
+vlop animate start.png end.png "smooth transition with flowing motion" --enhance --audio
 ```
 
 ### `vlop pipeline`
@@ -139,13 +216,15 @@ Options:
   -i, --image-model TEXT   Image model (default: flux-dev)
   -v, --video-model TEXT   Video model (default: kling-26-pro)
   -o, --output PATH        Output directory
+  -e, --enhance            Enhance prompts via LLM at each step (recommended)
 ```
 
 **Example:**
 ```bash
 vlop pipeline "a wizard casting a spell, magical particles, fantasy art" \
   --image-model flux-pro \
-  --video-model veo31-i2v
+  --video-model veo31-i2v \
+  --enhance
 ```
 
 ### `vlop keyframe`
@@ -160,13 +239,16 @@ Options:
   -i, --image-model TEXT   Image model (default: flux-dev)
   -v, --video-model TEXT   Video model (default: kling-o1)
   -o, --output PATH        Output directory
+  -e, --enhance            Enhance prompts via LLM (recommended)
+  --audio                  Generate native audio (for supported models)
 ```
 
 **Example:**
 ```bash
 vlop keyframe "empty coffee cup" "full steaming coffee cup" \
   --animate "coffee being poured" \
-  --video-model veo31-first-last
+  --video-model veo31-first-last \
+  --enhance
 ```
 
 ### `vlop batch`
@@ -200,12 +282,16 @@ List available models.
 vlop models [OPTIONS]
 
 Options:
-  -c, --capability TEXT   Filter by capability (text_to_image, image_to_video, first_last_frame, video_extend)
+  -c, --capability TEXT   Filter by capability
 ```
+
+**Capabilities:** `text_to_image`, `image_edit`, `image_to_video`, `first_last_frame`, `video_extend`, `reference_to_video`
 
 **Example:**
 ```bash
 vlop models --capability first_last_frame
+vlop models --capability image_edit
+vlop models --capability reference_to_video
 ```
 
 ### `vlop cost`
@@ -269,19 +355,23 @@ vlop info VIDEO
 | `flux-dev` | fal-ai/flux/dev | $0.025/MP | Fast, good quality, default |
 | `flux-pro` | fal-ai/flux-2-pro | $0.05/MP | Higher quality |
 | `nano-banana-pro` | fal-ai/nano-banana-pro | $0.15/MP | Gemini-based, excellent text rendering |
+| `nano-banana-pro-edit` | fal-ai/nano-banana-pro/edit | $0.15/MP | **Image editing**, character continuity |
 
 ### Video Models (Image-to-Video)
 
 | Model | Endpoint | Cost | Duration | Features |
 |-------|----------|------|----------|----------|
 | `kling-o1` | fal-ai/kling-video/o1/image-to-video | $0.112/s | 10s | **First + Last frame** |
-| `kling-26-pro` | fal-ai/kling-video/v2.6/pro/image-to-video | $0.10/s | 10s | Native audio |
+| `kling-26-pro` | fal-ai/kling-video/v2.6/pro/image-to-video | $0.10/s | 10s | **First + Last frame**, audio |
 | `veo31-i2v` | fal-ai/veo3.1/image-to-video | $0.20/s | 8s | Google's best, audio |
-| `veo31-first-last` | fal-ai/veo3.1/first-last-frame-to-video | $0.20/s | 8s | **First + Last frame** |
-| `veo31-extend` | fal-ai/veo3.1/extend-video | $0.20/s | - | Extend existing videos |
+| `veo31-first-last` | fal-ai/veo3.1/first-last-frame-to-video | $0.20/s | 8s | **First + Last frame**, audio |
+| `veo31-extend` | fal-ai/veo3.1/extend-video | $0.20/s | 7s | Extend existing videos |
+| `veo31-ref-to-video` | fal-ai/veo3.1/reference-to-video | $0.20/s | 8s | **Reference images (1-3)**, audio |
 | `hailuo-02-pro` | fal-ai/minimax/hailuo-02/pro/image-to-video | $0.15/s | 6s | #2 on benchmarks |
 | `wan-26` | fal-ai/wan/v2.2-a14b/image-to-video | $0.08/s | 5s | Budget option |
 | `ltx2` | fal-ai/ltx-2/image-to-video | $0.05/s | 5s | Cheapest, open source |
+
+Easily add new models by editing `config/models.yaml`. Any fal.ai model is supported.
 
 ## Python API
 
@@ -289,28 +379,67 @@ vlop info VIDEO
 
 ```python
 import asyncio
-from vlop import generate_image, generate_video, generate_keyframe_video
+from vlop import (
+    generate_image,
+    generate_video,
+    generate_keyframe_video,
+    generate_reference_video,
+    enhance_prompt,
+)
 
-# Generate image
 async def main():
     # Text to image
     result = await generate_image(
         "a cat wearing a tiny hat",
-        model="flux-dev"
+        model="flux-dev",
+        enhance=True  # Use LLM to optimize prompt
     )
     print(f"Image saved to: {result.output_path}")
     print(f"Cost: ${result.cost:.3f}")
 
-    # Image to video
+    # Image to video with audio
     video = await generate_video(
         prompt="the cat tips its hat",
         image_url=str(result.output_url),
         model="kling-26-pro",
-        duration=5
+        duration=5,
+        enhance=True,
+        generate_audio=True
     )
     print(f"Video saved to: {video.output_path}")
 
+    # Reference-to-video (1-3 reference images)
+    ref_video = await generate_reference_video(
+        prompt="character walks through forest",
+        reference_images=["char_front.png", "char_side.png"],
+        model="veo31-ref-to-video",
+        enhance=True,
+        generate_audio=True
+    )
+    print(f"Reference video saved to: {ref_video.output_path}")
+
 asyncio.run(main())
+```
+
+### Prompt Enhancement
+
+```python
+from vlop import enhance_prompt, PromptEnhancer
+
+# Quick enhancement
+enhanced = await enhance_prompt(
+    "a cat",
+    target_model="flux-dev",
+    capability=ModelCapability.TEXT_TO_IMAGE
+)
+print(enhanced)  # Returns optimized prompt structure
+
+# Custom enhancer with different model
+enhancer = PromptEnhancer(
+    api_key="your-openrouter-key",
+    model="anthropic/claude-sonnet-4.5"
+)
+enhanced = await enhancer.enhance("a dancing robot", "kling-26-pro")
 ```
 
 ### Pipelines
@@ -458,7 +587,7 @@ models:
   my-new-model:
     endpoint: "fal-ai/new-model-endpoint"
     capabilities:
-      - image_to_video  # text_to_image, first_last_frame, video_extend
+      - image_to_video  # text_to_image, image_edit, first_last_frame, video_extend, reference_to_video
     cost_per_unit: 0.10
     cost_unit: second   # or megapixel
     max_duration: 10    # for video models
@@ -529,6 +658,10 @@ Trigger phrases:
 
 ```
 vlop/
+├── .claude/
+│   └── skills/
+│       └── vlop/
+│           └── SKILL.md   # Claude Code skill
 ├── config/
 │   └── models.yaml        # Model registry (add new models here)
 ├── vlop/
@@ -537,6 +670,7 @@ vlop/
 │   ├── config.py          # Settings and config loading
 │   ├── client.py          # fal.ai client wrapper
 │   ├── generator.py       # Core generation logic
+│   ├── enhance.py         # LLM prompt enhancement
 │   ├── pipeline.py        # Multi-step pipelines
 │   ├── batch.py           # Batch processing
 │   ├── ffmpeg.py          # FFmpeg operations
