@@ -200,10 +200,11 @@ models:
       - image_to_video
     cost_per_unit: 0.05
     cost_unit: second
-    max_duration: 5
+    max_duration: 10
+    supports_audio: true
     default_params:
-      num_frames: 121
-      fps: 24
+      duration: 6
+      fps: 25
 
 # Pipeline templates (loaded separately)
 pipelines:

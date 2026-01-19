@@ -163,8 +163,14 @@ class Generator:
                 args["image_urls"] = request.reference_images
 
         # Audio generation for supported models
-        if model.supports_audio and request.generate_audio:
-            args["generate_audio"] = True
+        # Note: Kling models have audio enabled by default, but it conflicts with end_image_url
+        # So we must explicitly disable it when using first+last frame with end_image
+        if model.supports_audio:
+            if request.generate_audio:
+                args["generate_audio"] = True
+            elif request.end_image_url and "kling" in model.endpoint.lower():
+                # Kling requires audio=False when using end_image_url
+                args["generate_audio"] = False
 
         # Seed for reproducibility
         if request.seed is not None:
