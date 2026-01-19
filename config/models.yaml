@@ -48,10 +48,50 @@ models:
     cost_unit: megapixel
     default_params:
       output_format: "png"
+      resolution: "1K"
+      aspect_ratio: "16:9"
+    supported_aspect_ratios:
+      - "21:9"
+      - "16:9"
+      - "3:2"
+      - "4:3"
+      - "5:4"
+      - "1:1"
+      - "4:5"
+      - "3:4"
+      - "2:3"
+      - "9:16"
     supported_resolutions:
-      - "1024x1024"
-      - "2048x2048"
-      - "4096x4096"
+      - "1K"
+      - "2K"
+      - "4K"
+
+  nano-banana-pro-edit:
+    endpoint: "fal-ai/nano-banana-pro/edit"
+    capabilities:
+      - image_edit
+    cost_per_unit: 0.15
+    cost_unit: megapixel
+    default_params:
+      output_format: "png"
+      resolution: "1K"
+      aspect_ratio: "auto"
+    supported_aspect_ratios:
+      - "auto"
+      - "21:9"
+      - "16:9"
+      - "3:2"
+      - "4:3"
+      - "5:4"
+      - "1:1"
+      - "4:5"
+      - "3:4"
+      - "2:3"
+      - "9:16"
+    supported_resolutions:
+      - "1K"
+      - "2K"
+      - "4K"
 
   # === VIDEO MODELS (Image-to-Video) ===
 
@@ -106,10 +146,27 @@ models:
     default_params:
       duration: "4s"
 
+  veo31-ref-to-video:
+    endpoint: "fal-ai/veo3.1/reference-to-video"
+    capabilities:
+      - reference_to_video
+    cost_per_unit: 0.20
+    cost_unit: second
+    max_duration: 8
+    supports_audio: true
+    default_params:
+      duration: "8s"
+      resolution: "720p"
+    supported_resolutions:
+      - "720p"
+      - "1080p"
+    max_reference_images: 3
+
   kling-26-pro:
     endpoint: "fal-ai/kling-video/v2.6/pro/image-to-video"
     capabilities:
       - image_to_video
+      - first_last_frame
     cost_per_unit: 0.10
     cost_unit: second
     max_duration: 10

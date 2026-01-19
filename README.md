@@ -61,7 +61,7 @@ COST_ALERT_THRESHOLD=10.0       # Alert when spending exceeds (USD)
 All commands should be run from the project directory with `uv run`:
 
 ```bash
-cd /Users/qt/Documents/me/vlop
+cd vlop
 ```
 
 ### Generate an Image
@@ -499,12 +499,14 @@ vlop includes a Claude Code skill for seamless AI assistant integration.
 
 ### Install the Skill
 
-The skill is located at `~/.claude/skills/vlop/SKILL.md`. If not present, create it:
+Copy the skill to your Claude Code skills directory:
 
 ```bash
 mkdir -p ~/.claude/skills/vlop
-# Copy SKILL.md from the project or create manually
+cp .claude/skills/vlop/SKILL.md ~/.claude/skills/vlop/
 ```
+
+Then update the `VLOP_DIR` variable in the skill to point to your vlop installation.
 
 ### Using with Claude Code
 

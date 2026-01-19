@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     )
 
     fal_key: str = Field(default="", description="fal.ai API key")
+    openrouter_api_key: str = Field(default="", description="OpenRouter API key for prompt enhancement")
+    enhance_model: str = Field(default="anthropic/claude-sonnet-4.5", description="Model for prompt enhancement")
     output_dir: Path = Field(default=Path("outputs"))
     default_concurrency: int = Field(default=3)
     cost_alert_threshold: float = Field(default=10.0)  # USD

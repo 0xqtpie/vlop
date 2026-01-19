@@ -12,10 +12,12 @@ from pydantic import BaseModel, Field, HttpUrl
 class ModelCapability(str, Enum):
     """What a model can do."""
     TEXT_TO_IMAGE = "text_to_image"
+    IMAGE_EDIT = "image_edit"
     IMAGE_TO_VIDEO = "image_to_video"
     FIRST_LAST_FRAME = "first_last_frame"
     VIDEO_EXTEND = "video_extend"
     TEXT_TO_VIDEO = "text_to_video"
+    REFERENCE_TO_VIDEO = "reference_to_video"
 
 
 class ModelConfig(BaseModel):
@@ -38,8 +40,13 @@ class GenerationRequest(BaseModel):
     image_url: str | None = None
     end_image_url: str | None = None  # For first+last frame models
     video_url: str | None = None  # For video extend models
+    reference_images: list[str] = Field(default_factory=list)  # For reference-to-video
     duration: int | None = None
     seed: int | None = None
+    generate_audio: bool = False  # For models with audio support
+    aspect_ratio: str | None = None  # For image models (e.g., "16:9", "1:1")
+    resolution: str | None = None  # For nano-banana models ("1K", "2K", "4K")
+    image_size: str | None = None  # For flux models (e.g., "landscape_16_9")
     extra_params: dict[str, Any] = Field(default_factory=dict)
 
 

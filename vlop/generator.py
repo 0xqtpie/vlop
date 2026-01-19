@@ -115,6 +115,11 @@ class Generator:
         if request.prompt:
             args["prompt"] = request.prompt
 
+        # Image edit models need image_urls as array (nano-banana-pro/edit)
+        if ModelCapability.IMAGE_EDIT in model.capabilities:
+            if request.image_url:
+                args["image_urls"] = [request.image_url]
+
         # Image-to-video models need image_url
         if ModelCapability.IMAGE_TO_VIDEO in model.capabilities:
             if request.image_url:
@@ -125,12 +130,12 @@ class Generator:
             if request.image_url:
                 # Different models use different param names
                 if "veo" in model.endpoint.lower():
-                    args["first_frame_image"] = request.image_url
+                    args["first_frame_url"] = request.image_url
                 else:
                     args["start_image_url"] = request.image_url
             if request.end_image_url:
                 if "veo" in model.endpoint.lower():
-                    args["last_frame_image"] = request.end_image_url
+                    args["last_frame_url"] = request.end_image_url
                 else:
                     args["end_image_url"] = request.end_image_url
 
@@ -152,9 +157,26 @@ class Generator:
             else:
                 args["duration"] = duration_val
 
+        # Reference-to-video models
+        if ModelCapability.REFERENCE_TO_VIDEO in model.capabilities:
+            if request.reference_images:
+                args["image_urls"] = request.reference_images
+
+        # Audio generation for supported models
+        if model.supports_audio and request.generate_audio:
+            args["generate_audio"] = True
+
         # Seed for reproducibility
         if request.seed is not None:
             args["seed"] = request.seed
+
+        # Image dimension parameters
+        if request.aspect_ratio:
+            args["aspect_ratio"] = request.aspect_ratio
+        if request.resolution:
+            args["resolution"] = request.resolution
+        if request.image_size:
+            args["image_size"] = request.image_size
 
         return args
 
@@ -165,7 +187,7 @@ class Generator:
     ) -> str:
         """Extract output URL from result based on model type."""
         # Image models typically return images array
-        if ModelCapability.TEXT_TO_IMAGE in model.capabilities:
+        if ModelCapability.TEXT_TO_IMAGE in model.capabilities or ModelCapability.IMAGE_EDIT in model.capabilities:
             if "images" in result and result["images"]:
                 img = result["images"][0]
                 return img.get("url") or img.get("uri", "")
@@ -217,7 +239,7 @@ class Generator:
     ) -> Path:
         """Download output to local file."""
         # Determine extension based on model type
-        if ModelCapability.TEXT_TO_IMAGE in model.capabilities:
+        if ModelCapability.TEXT_TO_IMAGE in model.capabilities or ModelCapability.IMAGE_EDIT in model.capabilities:
             ext = ".png"
         else:
             ext = ".mp4"
@@ -258,6 +280,7 @@ async def generate_video(
     model: str = "kling-26-pro",
     duration: int = 5,
     output_dir: Path | None = None,
+    generate_audio: bool = False,
     **kwargs,
 ) -> GenerationResult:
     """Convenience function for video generation from image."""
@@ -267,6 +290,7 @@ async def generate_video(
         prompt=prompt,
         image_url=image_url,
         duration=duration,
+        generate_audio=generate_audio,
         extra_params=kwargs,
     )
     return await generator.generate(request, output_dir=output_dir)
@@ -276,9 +300,10 @@ async def generate_keyframe_video(
     prompt: str,
     start_image_url: str,
     end_image_url: str,
-    model: str = "kling-o1",
+    model: str = "kling-26-pro",
     duration: int = 5,
     output_dir: Path | None = None,
+    generate_audio: bool = False,
     **kwargs,
 ) -> GenerationResult:
     """Convenience function for first+last frame video generation."""
@@ -289,6 +314,29 @@ async def generate_keyframe_video(
         image_url=start_image_url,
         end_image_url=end_image_url,
         duration=duration,
+        generate_audio=generate_audio,
+        extra_params=kwargs,
+    )
+    return await generator.generate(request, output_dir=output_dir)
+
+
+async def generate_reference_video(
+    prompt: str,
+    reference_images: list[str],
+    model: str = "veo31-ref-to-video",
+    duration: int = 8,
+    output_dir: Path | None = None,
+    generate_audio: bool = False,
+    **kwargs,
+) -> GenerationResult:
+    """Convenience function for reference-to-video generation."""
+    generator = Generator()
+    request = GenerationRequest(
+        model=model,
+        prompt=prompt,
+        reference_images=reference_images,
+        duration=duration,
+        generate_audio=generate_audio,
         extra_params=kwargs,
     )
     return await generator.generate(request, output_dir=output_dir)

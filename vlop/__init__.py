@@ -4,7 +4,14 @@ from vlop.client import FalClient, GenerationError
 from vlop.config import Settings, get_settings, load_models_config
 from vlop.cost import CostTracker, get_tracker
 from vlop.ffmpeg import FFmpeg, FFmpegError, VideoInfo
-from vlop.generator import Generator, generate_image, generate_video, generate_keyframe_video
+from vlop.enhance import PromptEnhancer, enhance_prompt
+from vlop.generator import (
+    Generator,
+    generate_image,
+    generate_video,
+    generate_keyframe_video,
+    generate_reference_video,
+)
 from vlop.pipeline import (
     PipelineResult,
     PipelineRunner,
@@ -43,6 +50,10 @@ __all__ = [
     "generate_image",
     "generate_video",
     "generate_keyframe_video",
+    "generate_reference_video",
+    # Enhance
+    "PromptEnhancer",
+    "enhance_prompt",
     # Pipeline
     "PipelineRunner",
     "PipelineResult",

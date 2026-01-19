@@ -24,6 +24,10 @@ outputs/
 .idea/
 .vscode/
 
+# TLDR cache
+.tldr/
+.tldrignore
+
 # Testing
 .pytest_cache/
 .coverage
@@ -31,3 +35,8 @@ htmlcov/
 
 # Thoughts/plans (optional - remove if you want to track)
 thoughts/
+
+# Claude Code cache (but keep skills)
+.claude/cache/
+.claude/tsc-cache/
+.claude/plans/

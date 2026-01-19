@@ -31,6 +31,13 @@ class FalClient:
         if api_key:
             os.environ["FAL_KEY"] = api_key
 
+        # Try to load from settings if not in environment
+        if not os.environ.get("FAL_KEY"):
+            from vlop.config import get_settings
+            settings = get_settings()
+            if settings.fal_key:
+                os.environ["FAL_KEY"] = settings.fal_key
+
         if not os.environ.get("FAL_KEY"):
             raise ValueError("FAL_KEY environment variable required")
 

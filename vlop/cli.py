@@ -24,12 +24,24 @@ def image(
     model: str = typer.Option("flux-dev", "--model", "-m", help="Image model to use"),
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output directory"),
     seed: Optional[int] = typer.Option(None, "--seed", "-s", help="Random seed"),
+    enhance: bool = typer.Option(False, "--enhance", "-e", help="Enhance prompt with LLM"),
+    aspect_ratio: Optional[str] = typer.Option(None, "--aspect-ratio", "-ar", help="Aspect ratio (e.g., 16:9, 1:1) - for nano-banana"),
+    resolution: Optional[str] = typer.Option(None, "--resolution", "-r", help="Resolution (1K, 2K, 4K) - for nano-banana"),
+    image_size: Optional[str] = typer.Option(None, "--image-size", "-is", help="Image size (landscape_16_9, square_hd, etc.) - for flux"),
 ):
     """Generate an image from text."""
     from vlop.generator import generate_image
     from vlop.cost import get_tracker
+    from vlop.types import ModelCapability
 
     async def run():
+        actual_prompt = prompt
+        if enhance:
+            from vlop.enhance import enhance_prompt
+            console.print("[dim]Enhancing prompt...[/dim]")
+            actual_prompt = await enhance_prompt(prompt, model, ModelCapability.TEXT_TO_IMAGE)
+            console.print(f"[dim]Enhanced: {actual_prompt[:100]}...[/dim]")
+
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
@@ -40,13 +52,78 @@ def image(
             extra = {}
             if seed is not None:
                 extra["seed"] = seed
+            if aspect_ratio is not None:
+                extra["aspect_ratio"] = aspect_ratio
+            if resolution is not None:
+                extra["resolution"] = resolution
+            if image_size is not None:
+                extra["image_size"] = image_size
 
             result = await generate_image(
-                prompt=prompt,
+                prompt=actual_prompt,
                 model=model,
                 output_dir=output,
                 **extra,
             )
+
+        console.print(f"[green]Done![/green] Output: {result.output_path}")
+        console.print(f"Cost: ${result.cost:.3f}")
+
+        tracker = get_tracker()
+        tracker.record(result)
+
+    asyncio.run(run())
+
+
+@app.command("edit-image")
+def edit_image(
+    prompt: str = typer.Argument(..., help="Edit instructions"),
+    image_path: Path = typer.Argument(..., help="Input image to edit"),
+    model: str = typer.Option("nano-banana-pro-edit", "--model", "-m", help="Image edit model"),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output directory"),
+    seed: Optional[int] = typer.Option(None, "--seed", "-s", help="Random seed"),
+    enhance: bool = typer.Option(False, "--enhance", "-e", help="Enhance prompt with LLM"),
+    aspect_ratio: Optional[str] = typer.Option(None, "--aspect-ratio", "-ar", help="Aspect ratio (e.g., 16:9, 1:1, auto)"),
+    resolution: Optional[str] = typer.Option(None, "--resolution", "-r", help="Resolution (1K, 2K, 4K)"),
+):
+    """Edit an existing image with a text prompt."""
+    from vlop.client import FalClient
+    from vlop.generator import Generator
+    from vlop.cost import get_tracker
+    from vlop.types import GenerationRequest, ModelCapability
+
+    async def run():
+        actual_prompt = prompt
+        if enhance:
+            from vlop.enhance import enhance_prompt
+            console.print("[dim]Enhancing prompt...[/dim]")
+            actual_prompt = await enhance_prompt(prompt, model, ModelCapability.IMAGE_EDIT)
+            console.print(f"[dim]Enhanced: {actual_prompt[:100]}...[/dim]")
+
+        # Handle local file vs URL
+        image_url = str(image_path)
+        if image_path.exists():
+            console.print(f"Uploading {image_path}...")
+            client = FalClient()
+            image_url = client.upload_file(image_path)
+
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ) as progress:
+            progress.add_task(f"Editing image with {model}...", total=None)
+
+            generator = Generator()
+            request = GenerationRequest(
+                model=model,
+                prompt=actual_prompt,
+                image_url=image_url,
+                seed=seed,
+                aspect_ratio=aspect_ratio,
+                resolution=resolution,
+            )
+            result = await generator.generate(request, output_dir=output)
 
         console.print(f"[green]Done![/green] Output: {result.output_path}")
         console.print(f"Cost: ${result.cost:.3f}")
@@ -64,13 +141,23 @@ def video(
     model: str = typer.Option("kling-26-pro", "--model", "-m", help="Video model to use"),
     duration: int = typer.Option(5, "--duration", "-d", help="Video duration in seconds"),
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output directory"),
+    enhance: bool = typer.Option(False, "--enhance", "-e", help="Enhance prompt with LLM"),
+    audio: bool = typer.Option(False, "--audio", "-a", help="Generate native audio"),
 ):
     """Generate a video from an image."""
     from vlop.client import FalClient
     from vlop.generator import generate_video
     from vlop.cost import get_tracker
+    from vlop.types import ModelCapability
 
     async def run():
+        actual_prompt = prompt
+        if enhance:
+            from vlop.enhance import enhance_prompt
+            console.print("[dim]Enhancing prompt...[/dim]")
+            actual_prompt = await enhance_prompt(prompt, model, ModelCapability.IMAGE_TO_VIDEO)
+            console.print(f"[dim]Enhanced: {actual_prompt[:100]}...[/dim]")
+
         # Handle local file vs URL
         image_url = str(image_path)
         if image_path.exists():
@@ -86,11 +173,129 @@ def video(
             progress.add_task(f"Generating video with {model}...", total=None)
 
             result = await generate_video(
-                prompt=prompt,
+                prompt=actual_prompt,
                 image_url=image_url,
                 model=model,
                 duration=duration,
                 output_dir=output,
+                generate_audio=audio,
+            )
+
+        console.print(f"[green]Done![/green] Output: {result.output_path}")
+        console.print(f"Cost: ${result.cost:.3f}")
+
+        tracker = get_tracker()
+        tracker.record(result)
+
+    asyncio.run(run())
+
+
+@app.command("ref-video")
+def ref_video(
+    prompt: str = typer.Argument(..., help="Text prompt for video"),
+    references: list[Path] = typer.Argument(..., help="Reference images (up to 3)"),
+    model: str = typer.Option("veo31-ref-to-video", "--model", "-m", help="Video model to use"),
+    duration: int = typer.Option(8, "--duration", "-d", help="Video duration in seconds"),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output directory"),
+    enhance: bool = typer.Option(False, "--enhance", "-e", help="Enhance prompt with LLM"),
+    audio: bool = typer.Option(False, "--audio", "-a", help="Generate native audio"),
+):
+    """Generate a video from reference images (up to 3)."""
+    from vlop.client import FalClient
+    from vlop.generator import generate_reference_video
+    from vlop.cost import get_tracker
+    from vlop.types import ModelCapability
+
+    async def run():
+        actual_prompt = prompt
+        if enhance:
+            from vlop.enhance import enhance_prompt
+            console.print("[dim]Enhancing prompt...[/dim]")
+            actual_prompt = await enhance_prompt(prompt, model, ModelCapability.REFERENCE_TO_VIDEO)
+            console.print(f"[dim]Enhanced: {actual_prompt[:100]}...[/dim]")
+
+        # Upload reference images
+        client = FalClient()
+        reference_urls = []
+        for ref_path in references[:3]:  # Max 3 references
+            if ref_path.exists():
+                console.print(f"Uploading {ref_path}...")
+                reference_urls.append(client.upload_file(ref_path))
+            else:
+                reference_urls.append(str(ref_path))  # Assume URL
+
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ) as progress:
+            progress.add_task(f"Generating video with {model}...", total=None)
+
+            result = await generate_reference_video(
+                prompt=actual_prompt,
+                reference_images=reference_urls,
+                model=model,
+                duration=duration,
+                output_dir=output,
+                generate_audio=audio,
+            )
+
+        console.print(f"[green]Done![/green] Output: {result.output_path}")
+        console.print(f"Cost: ${result.cost:.3f}")
+
+        tracker = get_tracker()
+        tracker.record(result)
+
+    asyncio.run(run())
+
+
+@app.command()
+def animate(
+    first_image: Path = typer.Argument(..., help="First frame image"),
+    last_image: Path = typer.Argument(..., help="Last frame image"),
+    prompt: str = typer.Argument(..., help="Motion/transition prompt"),
+    model: str = typer.Option("kling-26-pro", "--model", "-m", help="Video model with first+last frame support"),
+    duration: int = typer.Option(5, "--duration", "-d", help="Video duration in seconds"),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output directory"),
+    enhance: bool = typer.Option(False, "--enhance", "-e", help="Enhance prompt with LLM"),
+    audio: bool = typer.Option(False, "--audio", "-a", help="Generate native audio"),
+):
+    """Animate between two existing images (first+last frame)."""
+    from vlop.client import FalClient
+    from vlop.generator import generate_keyframe_video
+    from vlop.cost import get_tracker
+    from vlop.types import ModelCapability
+
+    async def run():
+        actual_prompt = prompt
+        if enhance:
+            from vlop.enhance import enhance_prompt
+            console.print("[dim]Enhancing prompt...[/dim]")
+            actual_prompt = await enhance_prompt(prompt, model, ModelCapability.FIRST_LAST_FRAME)
+            console.print(f"[dim]Enhanced: {actual_prompt[:100]}...[/dim]")
+
+        # Upload images
+        client = FalClient()
+        console.print(f"Uploading {first_image.name}...")
+        first_url = client.upload_file(first_image) if first_image.exists() else str(first_image)
+        console.print(f"Uploading {last_image.name}...")
+        last_url = client.upload_file(last_image) if last_image.exists() else str(last_image)
+
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ) as progress:
+            progress.add_task(f"Animating with {model}...", total=None)
+
+            result = await generate_keyframe_video(
+                prompt=actual_prompt,
+                start_image_url=first_url,
+                end_image_url=last_url,
+                model=model,
+                duration=duration,
+                output_dir=output,
+                generate_audio=audio,
             )
 
         console.print(f"[green]Done![/green] Output: {result.output_path}")
